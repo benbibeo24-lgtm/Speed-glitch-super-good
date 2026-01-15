@@ -1,0 +1,168 @@
+--[[ 
+    ULTIMATE SPEED JUMP GLITCH (PRO)
+    - Border: Viền nút (không phải chữ) đổi độ đậm nhạt liên tục.
+    - Font: SourceSansBold chuẩn phong cách UI trong ảnh.
+    - Anti-Noclip: Raycast cảm biến tường, tự giảm lực đẩy để không xuyên.
+    - Limit: Chặn nhập quá 3500 ngay khi đang gõ.
+]]
+
+local ScreenGui = Instance.new("ScreenGui")
+local MainButton = Instance.new("TextButton")
+local UICorner = Instance.new("UICorner")
+local UIStroke = Instance.new("UIStroke")
+local MenuFrame = Instance.new("Frame")
+local SpeedInput = Instance.new("TextBox")
+local OkButton = Instance.new("TextButton")
+
+local SpeedValue = 100
+local IsToggled = false
+local Holding = false
+
+ScreenGui.Parent = game:GetService("CoreGui")
+ScreenGui.Name = "SpeedJump_Final_Fixed"
+
+-- 1. THIẾT KẾ NÚT (GIỐNG ẢNH 100%)
+MainButton.Name = "MainButton"
+MainButton.Parent = ScreenGui
+MainButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+MainButton.BackgroundTransparency = 0.5
+MainButton.Position = UDim2.new(0.1, 0, 0.5, 0)
+MainButton.Size = UDim2.new(0, 42, 0, 42) 
+MainButton.Font = Enum.Font.SourceSansBold
+MainButton.Text = "speed\nglitch"
+MainButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+MainButton.TextSize = 10
+MainButton.LineHeight = 0.9
+
+UICorner.CornerRadius = UDim.new(1, 0)
+UICorner.Parent = MainButton
+
+-- VIỀN NÚT (UIStroke trên Button)
+UIStroke.Parent = MainButton
+UIStroke.Thickness = 2
+UIStroke.Color = Color3.fromRGB(0, 170, 255)
+UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+-- Hiệu ứng viền đổi độ đậm nhạt (Transparency)
+task.spawn(function()
+    while true do
+        for i = 0, 0.8, 0.05 do
+            UIStroke.Transparency = i
+            task.wait(0.04)
+        end
+        for i = 0.8, 0, -0.05 do
+            UIStroke.Transparency = i
+            task.wait(0.04)
+        end
+    end
+end)
+
+-- 2. HỆ THỐNG GIẢM TỐC THÔNG MINH (ANTI-NOCLIP)
+local function GetAntiNoclipFactor()
+    local char = game.Players.LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return 1 end
+    
+    local root = char.HumanoidRootPart
+    local params = RaycastParams.new()
+    params.FilterDescendantsInstances = {char}
+    params.FilterType = Enum.RaycastFilterType.Blacklist
+    
+    -- Kiểm tra 7 studs phía trước
+    local cast = game.Workspace:Raycast(root.Position, root.Velocity.Unit * 7, params)
+    
+    if cast then
+        local distance = (cast.Position - root.Position).Magnitude
+        -- Giảm factor dần dần khi tiến sát tường (vừa đủ để không xuyên)
+        return math.clamp(distance / 7, 0.05, 1) 
+    end
+    return 1
+end
+
+-- 3. SPEED GLITCH KHI NHẢY
+game:GetService("RunService").Heartbeat:Connect(function()
+    if IsToggled then
+        local char = game.Players.LocalPlayer.Character
+        local hum = char and char:FindFirstChild("Humanoid")
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        
+        if hum and root and (hum.FloorMaterial == Enum.Material.Air) then
+            local factor = GetAntiNoclipFactor()
+            root.Velocity = root.Velocity + (hum.MoveDirection * (SpeedValue / 8) * factor)
+        end
+    end
+end)
+
+-- 4. LOGIC GIỮ 3S VÀ BẬT/TẮT
+MainButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        Holding = true
+        task.delay(3, function()
+            if Holding then
+                MenuFrame.Visible = true
+                Holding = false
+            end
+        end)
+    end
+end)
+
+MainButton.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if Holding then
+            Holding = false
+            IsToggled = not IsToggled
+            MainButton.BackgroundTransparency = IsToggled and 0 or 0.5 -- Đậm thật đậm khi ON
+        end
+    end
+end)
+
+-- 5. MENU VÀ CHẶN NHẬP > 3500
+MenuFrame.Size = UDim2.new(0, 120, 0, 90)
+MenuFrame.Position = UDim2.new(0.5, -60, 0.4, 0)
+MenuFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+MenuFrame.Visible = false
+MenuFrame.Parent = ScreenGui
+Instance.new("UICorner", MenuFrame)
+
+SpeedInput.Size = UDim2.new(0.8, 0, 0, 30)
+SpeedInput.Position = UDim2.new(0.1, 0, 0.2, 0)
+SpeedInput.Parent = MenuFrame
+SpeedInput.Text = "100"
+SpeedInput.Font = Enum.Font.SourceSansBold
+SpeedInput.PlaceholderText = "Max 3500"
+
+-- Chặn nhập ngay khi gõ
+SpeedInput:GetPropertyChangedSignal("Text"):Connect(function()
+    local num = tonumber(SpeedInput.Text)
+    if num and num > 3500 then
+        SpeedInput.Text = "3500"
+    end
+end)
+
+OkButton.Size = UDim2.new(0.6, 0, 0, 25)
+OkButton.Position = UDim2.new(0.2, 0, 0.65, 0)
+OkButton.Text = "OK"
+OkButton.Font = Enum.Font.SourceSansBold
+OkButton.Parent = MenuFrame
+
+OkButton.MouseButton1Click:Connect(function()
+    SpeedValue = math.clamp(tonumber(SpeedInput.Text) or 100, 0, 3500)
+    MenuFrame.Visible = false
+end)
+
+-- KÉO NÚT (DRAG)
+local dragging, dragStart, startPos
+MainButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainButton.Position
+    end
+end)
+game:GetService("UserInputService").InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        MainButton.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+game:GetService("UserInputService").InputEnded:Connect(function() dragging = false end)
+ 
